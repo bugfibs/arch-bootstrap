@@ -1,0 +1,22 @@
+# Example inventory for deploying to remote machines
+all:
+  hosts:
+    # Local machine
+    localhost:
+      ansible_connection: local
+      ansible_user: bugfibs
+      
+    # Remote machine example
+    desktop-pc:
+      ansible_host: 192.168.1.100
+      ansible_user: bugfibs
+      
+    # Another remote machine
+    laptop:
+      ansible_host: 192.168.1.101
+      ansible_user: bugfibs
+
+# Usage examples:
+# Deploy to localhost: ansible-playbook -i inventory.yml production-i3-setup.yml --ask-become-pass
+# Deploy to remote: ansible-playbook -i examples/remote-inventory.yml production-i3-setup.yml --ask-become-pass --limit desktop-pc
+# Deploy to all: ansible-playbook -i examples/remote-inventory.yml production-i3-setup.yml --ask-become-pass

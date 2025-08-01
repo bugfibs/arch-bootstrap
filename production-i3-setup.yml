@@ -1,0 +1,180 @@
+---
+- name: Complete i3 Desktop Environment Setup (Production)
+  hosts: all
+  become: yes
+  vars:
+    user_name: bugfibs
+    
+  tasks:
+    - name: Update package database
+      pacman:
+        update_cache: yes
+        
+    - name: Install X11 and window manager packages
+      pacman:
+        name:
+          # X11 essentials
+          - xorg-server
+          - xorg-xinit
+          
+          # i3 window manager
+          - i3-wm
+          - i3status
+          - i3lock
+          - dmenu
+          
+          # Display manager
+          - ly
+          
+        state: present
+        
+    - name: Install essential applications
+      pacman:
+        name:
+          # Terminal and file manager
+          - alacritty
+          - thunar
+          
+          # Status bar and compositor
+          - polybar
+          - picom
+          
+          # App launcher and notifications
+          - rofi
+          - dunst
+          
+          # Screenshot tools
+          - flameshot
+          - maim
+          - xdotool
+          - xclip
+          
+          # Web browser
+          - firefox
+          
+          # Development tools
+          - vim
+          - neovim
+          - git
+          - stow
+          - base-devel
+          
+          # System utilities
+          - feh
+          - network-manager-applet
+          - pulseaudio-alsa
+          - curl
+          - wget
+          
+          # Basic fonts (fallbacks)
+          - ttf-dejavu
+          
+        state: present
+        
+    - name: Install AUR helper (yay) dependencies
+      pacman:
+        name:
+          - base-devel
+          - git
+        state: present
+        
+    - name: Install AUR helper (yay)
+      shell: |
+        cd /tmp
+        rm -rf yay
+        git clone https://aur.archlinux.org/yay.git
+        cd yay
+        makepkg -si --noconfirm --needed
+      become: no
+      become_user: "{{ user_name }}"
+      args:
+        creates: /usr/bin/yay
+      timeout: 300
+      
+    - name: Install FiraCode Nerd Font from AUR
+      shell: yay -S --noconfirm --needed ttf-firacode-nerd
+      become: no
+      become_user: "{{ user_name }}"
+      timeout: 300
+      ignore_errors: yes
+      
+    - name: Install optional packages
+      pacman:
+        name:
+          - brightnessctl
+          - playerctl
+        state: present
+        ignore_errors: yes
+        
+    - name: Enable ly display manager service
+      systemd:
+        name: ly.service
+        enabled: yes
+        state: started
+        
+    - name: Create necessary directories
+      file:
+        path: "{{ item }}"
+        state: directory
+        owner: "{{ user_name }}"
+        group: "{{ user_name }}"
+        mode: '0755'
+      loop:
+        - "/home/{{ user_name }}/.config"
+        - "/home/{{ user_name }}/.local/bin"
+        
+    - name: Clone dotfiles repository
+      git:
+        repo: https://github.com/bugfibs/dotfiles.git
+        dest: "/home/{{ user_name }}/dotfiles"
+        force: yes
+      become: no
+      become_user: "{{ user_name }}"
+      
+    - name: Remove conflicting configuration files
+      file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "/home/{{ user_name }}/.bashrc"
+        - "/home/{{ user_name }}/.config/i3"
+        
+    - name: Deploy dotfiles with stow
+      shell: |
+        cd /home/{{ user_name }}/dotfiles
+        stow . --verbose
+      become: no
+      become_user: "{{ user_name }}"
+      register: stow_result
+      
+    - name: Display stow results
+      debug:
+        var: stow_result.stdout_lines
+        
+    - name: Create setup completion marker
+      copy:
+        content: |
+          i3 Desktop Environment Setup Complete
+          Date: {{ ansible_date_time.iso8601 }}
+          User: {{ user_name }}
+          
+          Installed packages:
+          - i3 window manager with ly display manager
+          - polybar status bar with picom compositor
+          - alacritty terminal with rofi launcher
+          - Firefox browser with development tools
+          - Screenshot tools (flameshot, maim)
+          - Essential fonts and utilities
+          
+          Your dotfiles have been deployed from:
+          https://github.com/bugfibs/dotfiles.git
+          
+          Next steps:
+          1. Reboot or log out/in
+          2. Select i3 session in ly
+          3. Use Super+Enter for terminal
+          4. Use Super+d for app launcher
+          
+        dest: "/home/{{ user_name }}/SETUP_COMPLETE.txt"
+        owner: "{{ user_name }}"
+        group: "{{ user_name }}"
